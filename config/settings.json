@@ -1,0 +1,36 @@
+{
+  "statsbomb": {
+    "competition_id": 43,
+    "season_id": 106,
+    "selections": [
+      {
+        "competition_id": 43,
+        "season_id": 106
+      },
+      {
+        "competition_id": 2,
+        "season_id": 27
+      },
+      {
+        "competition_id": 11,
+        "season_id": 27
+      }
+    ]
+  },
+  "metrica": {
+    "games": [
+      "Sample_Game_1",
+      "Sample_Game_2",
+      "Sample_Game_3"
+    ],
+    "tracking_fps": 25,
+    "max_frame_distance_seconds": 0.12
+  },
+  "modeling": {
+    "test_fraction": 0.2,
+    "random_seed": 42,
+    "selected_statsbomb_model": "logistic_regression",
+    "selected_metrica_model": "logistic_regression",
+    "minimum_player_opportunities": 1
+  }
+}

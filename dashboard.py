@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
@@ -218,6 +219,21 @@ def _whoscored_lock() -> Lock:
     return Lock()
 
 
+@contextmanager
+def _whoscored_session():
+    """Serialise WhoScored scraping, but give up instead of waiting forever."""
+    lock = _whoscored_lock()
+    if not lock.acquire(timeout=120):
+        raise ConnectionError(
+            "WhoScored is busy, or an earlier request is stuck. Restart the "
+            "app and try again."
+        )
+    try:
+        yield
+    finally:
+        lock.release()
+
+
 @st.cache_resource
 def _whoscored_reader(season: int):
     return make_whoscored_reader(season)
@@ -228,14 +244,14 @@ def _whoscored_reader(season: int):
     show_spinner="Loading the WhoScored Premier League fixture schedule...",
 )
 def _load_whoscored_schedule(season: int) -> pd.DataFrame:
-    with _whoscored_lock():
+    with _whoscored_session():
         schedule = _whoscored_reader(season).read_schedule(force_cache=True)
     return schedule.reset_index()
 
 
 @st.cache_data(ttl=45, show_spinner=False)
 def _load_live_whoscored_events(season: int, game_id: int) -> pd.DataFrame:
-    with _whoscored_lock():
+    with _whoscored_session():
         return _whoscored_reader(season).read_events(
             match_id=game_id,
             force_cache=True,
@@ -246,7 +262,7 @@ def _load_live_whoscored_events(season: int, game_id: int) -> pd.DataFrame:
 
 @st.cache_data(ttl=21600, show_spinner=False)
 def _load_archived_whoscored_events(season: int, game_id: int) -> pd.DataFrame:
-    with _whoscored_lock():
+    with _whoscored_session():
         return _whoscored_reader(season).read_events(
             match_id=game_id,
             force_cache=True,
@@ -665,8 +681,24 @@ tab_live, tab_shots, tab_opportunities, tab_validation = st.tabs(
 )
 
 with tab_live:
+    st.toggle(
+        "Load live matches from WhoScored",
+        key="load_live_matches",
+        help=(
+            "Off by default so the other tabs open instantly. The first load "
+            "starts Chrome and can take a few minutes."
+        ),
+    )
+
     @st.fragment(run_every="60s")
     def render_live_matches() -> None:
+        if not st.session_state.get("load_live_matches"):
+            st.info(
+                "Live matches are switched off so the rest of the dashboard "
+                "loads quickly. Turn on the switch above to fetch fixtures "
+                "from WhoScored."
+            )
+            return
         st.caption(
             "Choose a match date to browse this Premier League season. Today's "
             "match events refresh every 60 seconds; earlier matches use archived "
